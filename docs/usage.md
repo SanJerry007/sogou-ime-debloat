@@ -30,7 +30,8 @@
 | 腾讯遥测 SDK（灯塔 beacon、qimei）、Shiply 远程配置 | DLL 占位。它们都是运行时动态加载的，SGTool 照常运行（实测线程数从 48 降到 9） |
 | SogouCloud 里的腾讯 AMS 广告 SDK | libamssdk.dll 占位，云候选保留 |
 | 崩溃上报、反馈、每日工具集 | crashrpt、sgfeedbackhelper、SogouToolkits 占位 |
-| 换版本目录后重新出现的程序 | IFEO 按文件名拦截 14 个搜狗专用程序名，Debugger 指向一个不存在的路径 |
+| 换版本目录后重新出现的程序 | IFEO 按文件名拦截 14 个搜狗专用程序名，Debugger 指向脚本编译的空程序 `%ProgramData%\SogouDebloat
+oop.exe` |
 
 ## 重启之后
 
@@ -55,8 +56,8 @@
 
 ## 完整撤销
 
-1. 跑一次 `-Uninstall`。
-2. 删掉脚本留下的占位目录和占位文件（日志里每一项都有完整路径）。
+1. 跑一次 `-Uninstall`。1.2.0 起被换成空程序的 exe 会从 `%ProgramData%\SogouDebloat\originals` 里的备份还原。
+2. 删掉脚本留下的其他占位目录和占位文件（日志里每一项都有完整路径）。旧版删掉的 exe 没有备份，靠第 3 步覆盖安装找回。
 3. 用搜狗官方安装包覆盖安装。覆盖安装会把组件开关恢复成安装包里的默认值。
 4. `sc config SogouSvc start= demand`
 5. 想要回右键菜单，就删除 `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked` 下那两个搜狗 CLSID。
