@@ -41,7 +41,9 @@
 
 .PARAMETER Uninstall
   Remove the tasks, IFEO blocks, firewall rules and %ProgramData%\SogouDebloat that this script created.
-  Files already removed from Sogou come back only by reinstalling Sogou.
+  Programs replaced by the no-op stub (1.2.0 and later) are restored from the backup in
+  %ProgramData%\SogouDebloat\originals. Files removed by older versions, and DLLs, come back only by
+  reinstalling Sogou.
 
 .PARAMETER Auto
   Used by the SogouDebloat-Watch task: -Apply with the saved options, logging to %ProgramData%\SogouDebloat.
@@ -67,7 +69,7 @@ param(
     [switch]$Uninstall,
     [switch]$Auto
 )
-$ScriptVersion = '1.1.0'
+$ScriptVersion = '1.2.0'
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
@@ -110,7 +112,15 @@ $BlockedExe = @('SogouComMgr.exe', 'SGBizLauncher.exe', 'PinyinUp.exe', 'SGDownl
 if ($NoSync)        { $BlockedExe += 'userNetSchedule.exe' }
 if ($RemoveVoice)   { $BlockedExe += 'SGSmartAssistant.exe' }
 if ($RemoveKaomoji) { $BlockedExe += 'SGKaomoji.exe' }
-$IfeoTarget = Join-Path $env:SystemRoot 'System32\SogouDebloat-blocked\blocked.exe'   # never exists
+# Removed programs are replaced by a tiny no-op program compiled on this machine (see New-StubExe).
+# A same-named folder used to stand in for them, but when Sogou starts a program through ShellExecute
+# a folder opens in Explorer instead of failing. IFEO points at the same stub, so a blocked name exits
+# quietly instead of failing with an error dialog.
+$StubExe    = Join-Path $StateDir 'noop.exe'
+$StubMark   = 'SogouDebloat no-op stub'
+$BackupDir  = Join-Path $StateDir 'originals'
+$IfeoTarget = $StubExe
+$IfeoOld    = Join-Path $env:SystemRoot 'System32\SogouDebloat-blocked\blocked.exe'   # 1.1.0 target, never exists
 
 $ShellExtClsids = @('{7BCE96FA-77AF-4288-9E16-2388A50EC807}', '{85212cfd-77ed-4add-8e24-a0a39e3dbfc3}')
 $ToastActivator = '{1BB732FA-391B-4648-BC00-8AECA408C065}'
@@ -317,6 +327,44 @@ function Stop-ByPath([string]$path) {
     Get-Process -ErrorAction SilentlyContinue | Where-Object { try { $_.Path -eq $path } catch { $false } } |
         Stop-Process -Force -Confirm:$false
 }
+function Test-Stub([string]$path) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
+    try { [Diagnostics.FileVersionInfo]::GetVersionInfo($path).ProductName -eq $StubMark } catch { $false }
+}
+# Compiled here rather than shipped, so there is no binary in the repo to trust. Main returns 0 without
+# creating a window or touching the network.
+function New-StubExe {
+    if (Test-Stub $StubExe) { return }
+    Protect-StateDir
+    $src = @"
+using System.Reflection;
+[assembly: AssemblyProduct("$StubMark")]
+[assembly: AssemblyTitle("$StubMark")]
+public static class SogouDebloatNoop { public static int Main(string[] args) { return 0; } }
+"@
+    $tmp = Join-Path $StateDir ("noop-{0}.exe" -f [guid]::NewGuid().ToString('N'))
+    Add-Type -TypeDefinition $src -Language CSharp -OutputType WindowsApplication -OutputAssembly $tmp
+    if (-not (Test-Stub $tmp)) { throw "stub compile produced no usable file at $tmp" }
+    Move-Item -LiteralPath $tmp -Destination $StubExe -Force
+}
+# Back up the original once (the first copy is the vendor's), then put the stub under its name.
+function Set-StubExe([string]$path) {
+    New-StubExe
+    if (Test-Path -LiteralPath $path -PathType Container) {
+        if (Get-ChildItem -LiteralPath $path -Force) { throw "placeholder folder $path is not empty; left alone" }
+        Remove-Item -LiteralPath $path -Force -Confirm:$false
+    } elseif (Test-Path -LiteralPath $path -PathType Leaf) {
+        $bak = Join-Path $BackupDir $path.Substring($Root.Length).TrimStart('\')
+        if (-not (Test-Path -LiteralPath $bak)) {
+            New-Item -ItemType Directory -Path (Split-Path $bak) -Force | Out-Null
+            Copy-Item -LiteralPath $path -Destination $bak
+        }
+        (Get-Item -LiteralPath $path).IsReadOnly = $false
+        Remove-Item -LiteralPath $path -Force -Confirm:$false
+    }
+    Copy-Item -LiteralPath $StubExe -Destination $path
+    (Get-Item -LiteralPath $path).IsReadOnly = $true
+}
 function Set-Placeholder([string]$path, [ValidateSet('Directory', 'File')]$kind) {
     if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force -Confirm:$false }
     New-Item -ItemType $kind -Path $path -Force | Out-Null
@@ -351,17 +399,29 @@ if ($Uninstall) {
     $ifeoKey = $lm64.OpenSubKey('SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options', $true)
     foreach ($n in $ifeoKey.GetSubKeyNames()) {
         $k = $ifeoKey.OpenSubKey($n, $true)
-        if ($k -and $k.GetValue('Debugger') -eq $IfeoTarget) {
+        if ($k -and @($IfeoTarget, $IfeoOld) -contains $k.GetValue('Debugger')) {
             $k.DeleteValue('Debugger'); $empty = ($k.ValueCount -eq 0 -and $k.SubKeyCount -eq 0); $k.Close()
             if ($empty) { $ifeoKey.DeleteSubKey($n) }
             Say 'OK' "Removed IFEO block for $n"
         } elseif ($k) { $k.Close() }
     }
     $ifeoKey.Close()
+    # Put the vendor's programs back where the stub stands in for them.
+    $root = try { Get-SogouRoot } catch { $null }
+    if ((Test-Path -LiteralPath $BackupDir) -and -not $root) { Say 'WARN' "Sogou not found; originals kept in $BackupDir"; return }
+    if (Test-Path -LiteralPath $BackupDir) {
+        foreach ($b in Get-ChildItem -LiteralPath $BackupDir -Recurse -File) {
+            $dst = Join-Path $root $b.FullName.Substring($BackupDir.Length).TrimStart('\')
+            if ((Test-Path -LiteralPath $dst) -and -not (Test-Stub $dst)) { Say 'SKIP' "Not a stub, left as is: $dst"; continue }
+            if (Test-Path -LiteralPath $dst) { (Get-Item -LiteralPath $dst).IsReadOnly = $false; Remove-Item -LiteralPath $dst -Force -Confirm:$false }
+            Copy-Item -LiteralPath $b.FullName -Destination $dst
+            Say 'OK' "Restored $dst"
+        }
+    }
     Get-NetFirewallRule -DisplayName 'SogouDebloat block*' -ErrorAction SilentlyContinue | ForEach-Object { Remove-NetFirewallRule -Name $_.Name; Say 'OK' "Removed firewall rule $($_.DisplayName)" }
     if (Test-Path -LiteralPath $StateDir) { Remove-Item -LiteralPath $StateDir -Recurse -Force -Confirm:$false; Say 'OK' "Removed $StateDir" }
     Write-Host ''
-    Write-Host 'Removed what this script registered. To get Sogou''s removed files back, reinstall Sogou over the top,'
+    Write-Host 'Removed what this script registered. To get back files not restored above, reinstall Sogou over the top,'
     Write-Host 'then run: sc config SogouSvc start= demand   (see README, section 撤销).'
     return
 }
@@ -515,11 +575,13 @@ foreach ($n in $BlockedExe) {
     $k = $lm.OpenSubKey("$ifeo\$n")
     $cur = if ($k) { $k.GetValue('Debugger') } else { $null }; if ($k) { $k.Close() }
     if ($cur -eq $IfeoTarget) { continue }
-    if ($cur) { Say 'WARN' "IFEO $n already has Debugger '$cur'; left alone"; continue }
-    Act "Block $n from starting (IFEO)" { $w = $lm.CreateSubKey("$ifeo\$n"); $w.SetValue('Debugger', $IfeoTarget); $w.Close() }
+    if ($cur -and $cur -ne $IfeoOld) { Say 'WARN' "IFEO $n already has Debugger '$cur'; left alone"; continue }
+    Act "Block $n from starting (IFEO, runs the no-op stub)" { New-StubExe; $w = $lm.CreateSubKey("$ifeo\$n"); $w.SetValue('Debugger', $IfeoTarget); $w.Close() }
 }
 
-# 6. Neutralize files: delete and leave a same-named directory so nothing can write them back.
+# 6. Neutralize files. Programs: back up, then put the read-only no-op stub in their place, so a
+#    ShellExecute of the path starts something that exits at once (a folder there opens in Explorer).
+#    DLLs: delete and leave a same-named directory so nothing can write them back.
 #    Telemetry / remote-config / ad SDK DLLs are all loaded dynamically (no import-table references),
 #    so their hosts (SGTool, SogouCloud) keep running without them.
 $sdkDlls = @("$Ver\beacon_sdk.dll", "$Ver\qimei.dll", "$Ver\shiply.dll")
@@ -555,11 +617,14 @@ if ($liveSdk) {
     }
 }
 foreach ($f in $files) {
-    if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { continue }
-    Act "Replace with placeholder dir: $f" {
-        if ($f -like '*.exe') { Stop-ByPath $f }
-        Set-Placeholder $f 'Directory'
+    if ($f -like '*.exe') {
+        if (-not (Test-Path -LiteralPath $f) -or (Test-Stub $f)) { continue }
+        if (Test-Path -LiteralPath $f -PathType Container) { Act "Replace placeholder folder with no-op stub: $f" { Set-StubExe $f } }
+        else { Act "Back up and replace with no-op stub: $f" { Stop-ByPath $f; Set-StubExe $f } }
+        continue
     }
+    if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { continue }
+    Act "Replace with placeholder dir: $f" { Set-Placeholder $f 'Directory' }
 }
 $shellSdk = Join-Path $env:ProgramData 'SogouInput\shell_ext\sdk'
 if (Test-Path -LiteralPath $shellSdk -PathType Container) { Act "Replace with read-only file: $shellSdk" { Set-Placeholder $shellSdk 'File' } }

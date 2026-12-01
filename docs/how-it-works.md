@@ -95,11 +95,13 @@ enable=1           ← 加载开关
 
 分析里找到了可以直接 `ret` 掉的函数，比如 SGTool 里的弹窗例程和 hourtask 分发。但只要改过，Authenticode 签名就失效了。输入法加载组件前会校验签名，而 IME 在拉起 SGTool 之前会不会也校验，没有确认。上面那套“关开关、断三条回装路径、同名目录占位”已经足够，补丁用不上。
 
-## 同名目录占位
+## 空程序和同名目录占位
 
-把 `xxx.exe` 删掉，在原位置建一个叫 `xxx.exe` 的空目录。之后：
-- 任何程序 `CreateProcess("xxx.exe")` 都会失败；拉起方只记一条日志，不会崩溃。
-- 更新器、修复器想把文件写回来时，因为同名目录占着位置而失败。
+程序（`xxx.exe`）先备份到 `%ProgramData%\SogouDebloat\originals`，再在原位置放一个只读的空程序。这个空程序在本机用 `Add-Type` 现编译，`Main` 直接返回 0，不建窗口、不联网，仓库里不带任何二进制。之后搜狗不管用 CreateProcess 还是 ShellExecute 拉起它，都是一个立刻退出的进程。
+
+1.1.0 及更早版本放的是同名空目录。CreateProcess 碰到目录会失败，但 ShellExecute 碰到目录会在资源管理器里打开它，于是偶尔会弹出一个叫 `SGBizLauncher.exe` 的文件夹窗口。1.2.0 起重跑脚本会把这些空目录换成空程序。
+
+DLL 仍然用同名空目录：LoadLibrary 碰到目录只会失败，更新器、修复器想把文件写回来时也因为目录占着位置而失败。
 
 组件文件夹反过来处理：把整个目录删掉，在原位置放一个同名的只读空文件，组件解包器就没法再建出这个目录。
 
@@ -126,7 +128,8 @@ enable=1           ← 加载开关
 
 ## IFEO 拦截
 
-占位目录只对当前版本目录有效。搜狗升级会装进一个新的版本目录，原来被拦掉的程序就回来了。脚本因此另外在 `Image File Execution Options\<程序名>` 下设 `Debugger`，指向一个不存在的路径。之后任何用这个文件名创建的进程都会失败，不管是谁、用 CreateProcess、ShellExecute 还是 COM 发起的。只拦 14 个搜狗专用的程序名，不碰 `crashrpt.exe`、`pdfsdk.exe` 这类别的软件也可能用的通用名字。IFEO 管不了 LoadLibrary，所以 DLL 仍然靠占位。
+占位目录只对当前版本目录有效。搜狗升级会装进一个新的版本目录，原来被拦掉的程序就回来了。脚本因此另外在 `Image File Execution Options\<程序名>` 下设 `Debugger`，指向上面那个空程序 `%ProgramData%\SogouDebloat
+oop.exe`（只有管理员能改）。之后任何用这个文件名创建的进程都只会跑空程序然后退出，不管是谁、用 CreateProcess、ShellExecute 还是 COM 发起的。1.1.0 的 Debugger 指向一个不存在的路径，进程同样起不来，但 ShellExecute 的调用方可能弹出“找不到文件”的错误框，重跑脚本会改指向空程序。只拦 14 个搜狗专用的程序名，不碰 `crashrpt.exe`、`pdfsdk.exe` 这类别的软件也可能用的通用名字。IFEO 管不了 LoadLibrary，所以 DLL 仍然靠占位。
 
 ## 设置共享区
 

@@ -13,7 +13,7 @@ Strip Sogou Pinyin IME on Windows down to typing, without patching a single bina
 
 - 关掉全局组件开关 `ComponentConfig.ini`：汪仔、联网表情包、游戏中心、桌面宠物和商业弹窗不再加载。
 - 切断三条回装路径：`SogouSvc`、`SogouComMgr` 和腾讯 Shiply 远程配置。
-- 用同名目录占住删掉的程序和 SDK，再按程序名拦截，升级到新版本目录也起不来。
+- 删掉的程序换成本机现编译的空程序（启动即退出，不弹窗），SDK 用同名目录占住，再按程序名拦截，升级到新版本目录也起不来。
 - 所有改动都能撤销；`-Install` 注册计划任务，搜狗升级或自修复后自动重做。
 
 ## 快速开始
@@ -43,7 +43,8 @@ powershell -ExecutionPolicy Bypass -File .\SogouDebloat.ps1 -Uninstall   # 全�
 
 ## 局限
 
-- 在 15.5.0.2004 上实测，其他 15.x 版本结构应该一致。
+- 在 15.5.0.2004 上实测，其他 15.x 版本结构应该一致。16.x 的版本目录按同样方式识别，但没有实测。
+- 1.2.0 修复了偶尔弹出 `SGBizLauncher.exe` 资源管理器窗口的问题：旧版用同名目录占位，搜狗用 ShellExecute 拉起它时会打开这个目录。从旧版升级只需下载新脚本照常再跑一次，已有的占位目录会自动换成空程序。变更见 [CHANGELOG.md](CHANGELOG.md)。
 - 本地图片表情随联网表情包一起消失，细胞词库不再自动更新，也收不到安全更新。
 - 输入法本体 `SogouPY.ime` 里的少量上报拦不了，要在 DNS 或代理层处理。
 - 用管理员身份装新版会撤掉全部改动，重跑一次脚本即可。
@@ -64,7 +65,7 @@ Keeps Sogou Pinyin for typing only.
 
 - Turns off the global component switch `ComponentConfig.ini`, so the AI assistant, online stickers, game center, desktop pet and commercial popups stop loading.
 - Cuts the three reinstall paths: `SogouSvc`, `SogouComMgr` and Tencent Shiply remote config.
-- Holds removed programs and SDKs with same-name folders and blocks them by image name, so a newer version folder cannot start them either.
+- Replaces removed programs with a no-op program compiled on your machine (exits at once, no window), holds SDKs with same-name folders and blocks the programs by image name, so a newer version folder cannot start them either.
 - Every change is reversible; `-Install` adds a scheduled task that re-applies after Sogou updates or repairs itself.
 
 ### Quick Start
@@ -73,7 +74,7 @@ Download `SogouDebloat.ps1` from [Releases](https://github.com/SanJerry007/sogou
 
 ### Limitations
 
-Tested on 15.5.0.2004. Local image stickers go with online stickers, cell dictionaries stop updating and Sogou security updates stop. A little reporting inside `SogouPY.ime` needs DNS or proxy blocking. Running a new installer as administrator undoes everything; run the script again.
+Tested on 15.5.0.2004; 16.x version folders are detected the same way but untested. 1.2.0 fixes an Explorer window that sometimes opened on `SGBizLauncher.exe`: the old folder placeholder opened when Sogou launched it through ShellExecute. To upgrade, download the new script and run it as before; see [CHANGELOG.md](CHANGELOG.md). Local image stickers go with online stickers, cell dictionaries stop updating and Sogou security updates stop. A little reporting inside `SogouPY.ime` needs DNS or proxy blocking. Running a new installer as administrator undoes everything; run the script again.
 
 ### Acknowledgements and Citation
 
