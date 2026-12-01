@@ -30,8 +30,7 @@
 | 腾讯遥测 SDK（灯塔 beacon、qimei）、Shiply 远程配置 | DLL 占位。它们都是运行时动态加载的，SGTool 照常运行（实测线程数从 48 降到 9） |
 | SogouCloud 里的腾讯 AMS 广告 SDK | libamssdk.dll 占位，云候选保留 |
 | 崩溃上报、反馈、每日工具集 | crashrpt、sgfeedbackhelper、SogouToolkits 占位 |
-| 换版本目录后重新出现的程序 | IFEO 按文件名拦截 14 个搜狗专用程序名，Debugger 指向脚本编译的空程序 `%ProgramData%\SogouDebloat
-oop.exe` |
+| 换版本目录后重新出现的程序 | IFEO 按文件名拦截 14 个搜狗专用程序名，Debugger 指向脚本编译的空程序 `%ProgramData%\SogouDebloat\noop.exe` |
 
 ## 重启之后
 
