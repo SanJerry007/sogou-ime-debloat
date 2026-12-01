@@ -128,8 +128,7 @@ DLL 仍然用同名空目录：LoadLibrary 碰到目录只会失败，更新器�
 
 ## IFEO 拦截
 
-占位目录只对当前版本目录有效。搜狗升级会装进一个新的版本目录，原来被拦掉的程序就回来了。脚本因此另外在 `Image File Execution Options\<程序名>` 下设 `Debugger`，指向上面那个空程序 `%ProgramData%\SogouDebloat
-oop.exe`（只有管理员能改）。之后任何用这个文件名创建的进程都只会跑空程序然后退出，不管是谁、用 CreateProcess、ShellExecute 还是 COM 发起的。1.1.0 的 Debugger 指向一个不存在的路径，进程同样起不来，但 ShellExecute 的调用方可能弹出“找不到文件”的错误框，重跑脚本会改指向空程序。只拦 14 个搜狗专用的程序名，不碰 `crashrpt.exe`、`pdfsdk.exe` 这类别的软件也可能用的通用名字。IFEO 管不了 LoadLibrary，所以 DLL 仍然靠占位。
+占位目录只对当前版本目录有效。搜狗升级会装进一个新的版本目录，原来被拦掉的程序就回来了。脚本因此另外在 `Image File Execution Options\<程序名>` 下设 `Debugger`，指向上面那个空程序 `%ProgramData%\SogouDebloat\noop.exe`（只有管理员能改）。之后任何用这个文件名创建的进程都只会跑空程序然后退出，不管是谁、用 CreateProcess、ShellExecute 还是 COM 发起的。1.1.0 的 Debugger 指向一个不存在的路径，进程同样起不来，但 ShellExecute 的调用方可能弹出“找不到文件”的错误框，重跑脚本会改指向空程序。只拦 14 个搜狗专用的程序名，不碰 `crashrpt.exe`、`pdfsdk.exe` 这类别的软件也可能用的通用名字。IFEO 管不了 LoadLibrary，所以 DLL 仍然靠占位。
 
 ## 设置共享区
 
