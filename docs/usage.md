@@ -55,7 +55,7 @@
 
 ## 完整撤销
 
-1. 跑一次 `-Uninstall`。1.2.0 起被换成空程序的 exe 会从 `%ProgramData%\SogouDebloat\originals` 里的备份还原。
+1. 跑一次 `-Uninstall`。1.2.0 起被换成空程序的 exe 会从 `%ProgramData%\SogouDebloat\originals` 里的备份还原。搜狗已经卸载、备份所在的版本目录被升级删掉，或者有哪个文件没还原成功，防火墙规则和其余状态照样清掉，只留下 `originals` 目录，需要的话自己拷走再删。
 2. 删掉脚本留下的其他占位目录和占位文件（日志里每一项都有完整路径）。旧版删掉的 exe 没有备份，靠第 3 步覆盖安装找回。
 3. 用搜狗官方安装包覆盖安装。覆盖安装会把组件开关恢复成安装包里的默认值。
 4. `sc config SogouSvc start= demand`

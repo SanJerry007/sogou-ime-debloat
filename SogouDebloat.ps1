@@ -335,6 +335,8 @@ function Test-Stub([string]$path) {
 # creating a window or touching the network.
 function New-StubExe {
     if (Test-Stub $StubExe) { return }
+    # PowerShell 7 builds a .NET Core program that cannot start on its own and pops an error box.
+    if ($PSVersionTable.PSEdition -ne 'Desktop') { throw 'Building the stub needs Windows PowerShell 5.1 (powershell.exe), not PowerShell 7. Run this script again from powershell.exe.' }
     Protect-StateDir
     $src = @"
 using System.Reflection;
@@ -408,18 +410,36 @@ if ($Uninstall) {
     $ifeoKey.Close()
     # Put the vendor's programs back where the stub stands in for them.
     $root = try { Get-SogouRoot } catch { $null }
-    if ((Test-Path -LiteralPath $BackupDir) -and -not $root) { Say 'WARN' "Sogou not found; originals kept in $BackupDir"; return }
-    if (Test-Path -LiteralPath $BackupDir) {
+    # Keep the originals when they could not all be put back, so nothing of the vendor's is lost.
+    $keepBackup = $false
+    if ((Test-Path -LiteralPath $BackupDir) -and -not $root) {
+        Say 'WARN' "Sogou not found; skipping restore, originals kept in $BackupDir"
+        $keepBackup = $true
+    } elseif (Test-Path -LiteralPath $BackupDir) {
         foreach ($b in Get-ChildItem -LiteralPath $BackupDir -Recurse -File) {
             $dst = Join-Path $root $b.FullName.Substring($BackupDir.Length).TrimStart('\')
+            # Backups are keyed by the version folder in use at the time; an upgrade removes it.
+            if (-not (Test-Path -LiteralPath (Split-Path -Parent $dst) -PathType Container)) { Say 'SKIP' "version folder gone: $dst"; continue }
             if ((Test-Path -LiteralPath $dst) -and -not (Test-Stub $dst)) { Say 'SKIP' "Not a stub, left as is: $dst"; continue }
-            if (Test-Path -LiteralPath $dst) { (Get-Item -LiteralPath $dst).IsReadOnly = $false; Remove-Item -LiteralPath $dst -Force -Confirm:$false }
-            Copy-Item -LiteralPath $b.FullName -Destination $dst
-            Say 'OK' "Restored $dst"
+            try {
+                if (Test-Path -LiteralPath $dst) { (Get-Item -LiteralPath $dst).IsReadOnly = $false; Remove-Item -LiteralPath $dst -Force -Confirm:$false }
+                Copy-Item -LiteralPath $b.FullName -Destination $dst
+                Say 'OK' "Restored $dst"
+            } catch {
+                Say 'WARN' "Could not restore ${dst}: $($_.Exception.Message)"
+                $keepBackup = $true
+            }
         }
     }
     Get-NetFirewallRule -DisplayName 'SogouDebloat block*' -ErrorAction SilentlyContinue | ForEach-Object { Remove-NetFirewallRule -Name $_.Name; Say 'OK' "Removed firewall rule $($_.DisplayName)" }
-    if (Test-Path -LiteralPath $StateDir) { Remove-Item -LiteralPath $StateDir -Recurse -Force -Confirm:$false; Say 'OK' "Removed $StateDir" }
+    if (Test-Path -LiteralPath $StateDir) {
+        if ($keepBackup) {
+            Get-ChildItem -LiteralPath $StateDir -Force | Where-Object { $_.FullName -ne $BackupDir } | Remove-Item -Recurse -Force -Confirm:$false
+            Say 'OK' "Cleaned $StateDir; originals left in $BackupDir (copy them out, then delete the folder)"
+        } else {
+            Remove-Item -LiteralPath $StateDir -Recurse -Force -Confirm:$false; Say 'OK' "Removed $StateDir"
+        }
+    }
     Write-Host ''
     Write-Host 'Removed what this script registered. To get back files not restored above, reinstall Sogou over the top,'
     Write-Host 'then run: sc config SogouSvc start= demand   (see README, section 撤销).'
