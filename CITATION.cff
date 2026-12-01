@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this script or its method, please cite it as below."
+title: "sogou-ime-debloat"
+type: software
+authors:
+  - alias: "SanJerry007"
+version: "1.1.0"
+date-released: "2026-11-19"
+repository-code: "https://github.com/SanJerry007/sogou-ime-debloat"
+license: MIT
+abstract: "Debloat Sogou Pinyin IME on Windows: no ads, no AI assistant, no telemetry, no binary patching. The original case study that the app-debloat method was later generalized from."
+keywords:
+  - sogou
+  - debloat
+  - windows
+  - ime
+references:
+  - type: software
+    title: "app-debloat"
+    authors:
+      - alias: "SanJerry007"
+    url: "https://github.com/SanJerry007/app-debloat"
+    repository-code: "https://github.com/SanJerry007/app-debloat"
+    license: MIT
+    abstract: "Debloat one rogue Windows app: map its launch chain, gates and self-repair, then durably block ads, AI add-ons, telemetry and updaters."
