@@ -4,16 +4,23 @@ title: "sogou-ime-debloat"
 type: software
 authors:
   - alias: "SanJerry007"
-version: "1.1.0"
-date-released: "2026-11-19"
+version: "1.2.0"
+date-released: "2026-12-01"
 repository-code: "https://github.com/SanJerry007/sogou-ime-debloat"
 license: MIT
-abstract: "Debloat Sogou Pinyin IME on Windows: no ads, no AI assistant, no telemetry, no binary patching. The original case study that the app-debloat method was later generalized from."
+abstract: "A PowerShell script that disables selected components in Sogou Pinyin IME, including ad pop-ups, the Wangzai assistant and identified telemetry SDKs. The original case study for app-debloat."
 keywords:
-  - sogou
+  - ad-blocking
+  - chinese-input-method
   - debloat
-  - windows
   - ime
+  - pinyin
+  - powershell
+  - sogou
+  - sogou-ime
+  - sogou-pinyin
+  - telemetry
+  - windows
 references:
   - type: software
     title: "app-debloat"

@@ -27,7 +27,7 @@
 | 状态栏弹窗、服务端弹窗、系统通知广告 | 商业中心组件关闭，biz_helper、sgutil/sgtool.dll 占位，通知注册删除并关闭 |
 | PDF 编辑器、预览处理器、右键菜单 | 用它自己的卸载器卸载，目录加锁，右键扩展注销并加入系统黑名单 |
 | 自动升级、组件回装、远程配置、推广装机 | SogouSvc 禁用，SogouComMgr、PinyinUp、SGBizLauncher、SGDownload 占位 |
-| 腾讯遥测 SDK（灯塔 beacon、qimei）、Shiply 远程配置 | DLL 占位。它们都是运行时动态加载的，SGTool 照常运行（实测线程数从 48 降到 9） |
+| 腾讯遥测 SDK（灯塔 beacon、qimei）、Shiply 远程配置 | 用同名目录占住这些动态加载的 DLL，SGTool 仍可运行。见[模块和线程观察记录](how-it-works.md)。 |
 | SogouCloud 里的腾讯 AMS 广告 SDK | libamssdk.dll 占位，云候选保留 |
 | 崩溃上报、反馈、每日工具集 | crashrpt、sgfeedbackhelper、SogouToolkits 占位 |
 | 换版本目录后重新出现的程序 | IFEO 按文件名拦截 14 个搜狗专用程序名，Debugger 指向脚本编译的空程序 `%ProgramData%\SogouDebloat\noop.exe` |
@@ -55,12 +55,12 @@
 
 ## 完整撤销
 
-1. 跑一次 `-Uninstall`。1.2.0 起被换成空程序的 exe 会从 `%ProgramData%\SogouDebloat\originals` 里的备份还原。搜狗已经卸载、备份所在的版本目录被升级删掉，或者有哪个文件没还原成功，防火墙规则和其余状态照样清掉，只留下 `originals` 目录，需要的话自己拷走再删。
+1. 跑一次 `-Uninstall`。脚本从 `%ProgramData%\SogouDebloat\originals` 还原已备份的程序。旧版本目录已经消失，或目标程序已被搜狗换新时，脚本会跳过该项。若找不到搜狗安装目录，或复制文件失败，脚本会留下备份供手动恢复。
 2. 删掉脚本留下的其他占位目录和占位文件（日志里每一项都有完整路径）。旧版删掉的 exe 没有备份，靠第 3 步覆盖安装找回。
 3. 用搜狗官方安装包覆盖安装。覆盖安装会把组件开关恢复成安装包里的默认值。
-4. `sc config SogouSvc start= demand`
+4. 在管理员 PowerShell 中运行 `sc.exe config SogouSvc start= demand`，把搜狗服务改回手动启动。
 5. 想要回右键菜单，就删除 `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked` 下那两个搜狗 CLSID。
-6. 解除 `%LOCALAPPDATA%\sogoupdf` 上的写入拒绝：`icacls "%LOCALAPPDATA%\sogoupdf" /remove:d %USERNAME%`
+6. 在管理员 PowerShell 中运行 `icacls.exe "$env:LOCALAPPDATA\sogoupdf" /remove:d "$env:USERNAME"`，取消 PDF 目录上的拒绝写入权限。
 
 ## 常见问题
 
@@ -74,4 +74,4 @@
 
 ## English Summary
 
-A PowerShell script that removes ads, the AI assistant, online stickers, the PDF suite, games, the desktop pet, toast ads and the self-update machinery from Sogou Pinyin IME on Windows without patching any binary. It turns off components in the AES-encrypted global `ComponentConfig.ini`, disables `SogouSvc`, unregisters the shell extension, removes the Tencent telemetry and ad SDK DLLs, replaces bloat executables with a no-op program compiled on the machine (originals backed up), and blocks them by name through IFEO so a new version directory does not bring them back. Run it once for a dry run, then `-Install` from an elevated PowerShell and reboot; the task `SogouDebloat-Watch` re-applies everything at every logon and every 6 hours. `-Uninstall` removes it again and restores the backed-up programs. Tested on Sogou Pinyin 15.5.0.2004. Not affiliated with Sogou or Tencent.
+See the [English README](../README.md) for commands, defaults and verified behavior.
